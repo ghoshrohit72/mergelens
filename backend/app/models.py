@@ -19,13 +19,15 @@ class Evidence(BaseModel):
     pipeline_id: int = Field(ge=1)
     job_id: int = Field(ge=1)
     url: str | None = Field(default=None, max_length=1000)
+    run_attempt: int | None = Field(default=None, ge=1)
 
 class EvaluationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     project: str = Field(min_length=1, max_length=255)
     ref: str = Field(min_length=1, max_length=255)
     target_commit: str = Field(pattern=SHA)
-    source: Literal["synthetic", "gitlab", "manual"] = "manual"
+    source: Literal["synthetic", "gitlab", "github", "manual"] = "manual"
+    workflow: str | None = Field(default=None, max_length=100)
     rules: list[Rule] = Field(min_length=1, max_length=50)
     evidence: list[Evidence] = Field(max_length=2000)
 
