@@ -10,6 +10,7 @@ from .engine import evaluate
 from .models import EvaluationRequest
 from .store import PassportStore
 from .gitlab import import_project
+from .github import GitHubImportError, import_repository
 
 def create_app(database_url: str | None = None) -> FastAPI:
     @asynccontextmanager
@@ -54,7 +55,10 @@ def create_app(database_url: str | None = None) -> FastAPI:
 
     @app.get("/api/meta")
     def meta():
-        return {"gitlab_import_enabled": os.getenv("ENABLE_GITLAB_IMPORT","false").lower() == "true"}
+        return {
+            "gitlab_import_enabled": os.getenv("ENABLE_GITLAB_IMPORT","false").lower() == "true",
+            "github_import_enabled": os.getenv("ENABLE_GITHUB_IMPORT","false").lower() == "true",
+        }
 
     class ImportRequest(BaseModel):
         project: str = Field(min_length=1, max_length=255)
@@ -71,6 +75,21 @@ def create_app(database_url: str | None = None) -> FastAPI:
             raise HTTPException(400, str(error)) from None
         except (httpx.HTTPError, KeyError, TypeError):
             raise HTTPException(502, "GitLab import failed. Check project, branch, access and connectivity.") from None
+
+    class GitHubImportRequest(ImportRequest):
+        workflow: str = Field(default="ci.yml", min_length=1, max_length=100)
+
+    @app.post("/api/import/github")
+    def sync_github(data: GitHubImportRequest):
+        if os.getenv("ENABLE_GITHUB_IMPORT", "false").lower() != "true":
+            raise HTTPException(403, "GitHub import is disabled for this instance")
+        try:
+            bundle = import_repository(data.project, data.branch, data.workflow)
+            return {"bundle": bundle.model_dump(mode="json"), "passport": evaluate(bundle)}
+        except GitHubImportError as error:
+            raise HTTPException(error.status_code, str(error)) from None
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from None
 
     assets = Path(__file__).resolve().parents[2] / "frontend" / "dist"
     if assets.exists():
