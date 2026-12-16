@@ -1,0 +1,26 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: mergelens
+      POSTGRES_PASSWORD: mergelens-local-only
+      POSTGRES_DB: mergelens
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mergelens"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://mergelens:mergelens-local-only@db:5432/mergelens
+      ENABLE_GITLAB_IMPORT: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  db_data:

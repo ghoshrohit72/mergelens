@@ -1,0 +1,23 @@
+stages:
+  - test
+  - build
+
+backend-tests:
+  stage: test
+  image: python:3.12-slim
+  script:
+    - cd backend
+    - pip install -r requirements.txt
+    - python -m unittest discover -s tests -v
+
+frontend-build:
+  stage: build
+  image: node:22-bookworm-slim
+  script:
+    - cd frontend
+    - npm ci
+    - npm run build
+  artifacts:
+    paths:
+      - frontend/dist/
+    expire_in: 7 days
